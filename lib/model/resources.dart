@@ -1,3 +1,5 @@
+import 'package:fymemos/data/services/api/api_client.dart';
+
 class MemoResource {
   final String name;
   final DateTime createTime;
