@@ -25,6 +25,7 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
   final TextEditingController _contentController = TextEditingController();
   final FocusNode _contentFocusNode = FocusNode();
   final GlobalKey _textFieldKey = GlobalKey();
+  final GlobalKey _tagButtonKey = GlobalKey();
 
   bool _isTagMenuOpen = false;
 
@@ -140,85 +141,78 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
       _contentController.text = editContent;
     }
 
+    final hasKeyboard = MediaQuery.of(context).viewInsets.bottom > 0;
     return DropTarget(
       onDragDone: (data) async {
         for (final file in data.files) {
           ref.notifier(memoEditVMProvider).addImage(File(file.path));
         }
       },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.only(
-                      top: 24,
-                      left: 12,
-                      right: 12,
-                      bottom: 8,
-                    ),
-                    child: TextField(
-                      key: _textFieldKey,
-                      controller: _contentController,
-                      focusNode: _contentFocusNode,
-                      maxLines: 5,
-                      minLines: 3,
-                      keyboardType: TextInputType.multiline,
-                      textAlign: TextAlign.start,
-                      textAlignVertical: TextAlignVertical.top,
-                      autofocus: true,
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(),
-                        isCollapsed: false,
-                        labelText: context.intl.content_hint,
-                      ),
-                      onEditingComplete: () {
-                        context
-                            .notifier(memoEditVMProvider)
-                            .updateContent(_contentController.text);
-                      },
-                      onChanged: (text) {
-                        if (_isTagMenuOpen) {
-                          Navigator.of(context).pop();
-                          _isTagMenuOpen = false;
-                        }
-                        final cursorPos =
-                            _contentController.selection.baseOffset;
-                        if (cursorPos > 0) {
-                          final lastChar = text.substring(
-                            cursorPos - 1,
-                            cursorPos,
-                          );
+      child: SafeArea(
+        top: false,
+        bottom: !hasKeyboard,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  top: 20,
+                  left: 12,
+                  right: 12,
+                  bottom: 8,
+                ),
+                child: TextField(
+                  key: _textFieldKey,
+                  controller: _contentController,
+                  focusNode: _contentFocusNode,
+                  expands: true,
+                  maxLines: null,
+                  minLines: null,
+                  keyboardType: TextInputType.multiline,
+                  textAlign: TextAlign.start,
+                  textAlignVertical: TextAlignVertical.top,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(),
+                    alignLabelWithHint: true,
+                    labelText: context.intl.content_hint,
+                  ),
+                  onEditingComplete: () {
+                    context
+                        .notifier(memoEditVMProvider)
+                        .updateContent(_contentController.text);
+                  },
+                  onChanged: (text) {
+                    if (_isTagMenuOpen) {
+                      Navigator.of(context).pop();
+                      _isTagMenuOpen = false;
+                    }
+                    final cursorPos = _contentController.selection.baseOffset;
+                    if (cursorPos > 0) {
+                      final lastChar = text.substring(cursorPos - 1, cursorPos);
 
-                          if (lastChar == '#') {
-                            if (cursorPos > 1) {
-                              final prevChar = text.substring(
-                                cursorPos - 2,
-                                cursorPos - 1,
-                              );
-                              if (prevChar == '#') {
-                                return;
-                              }
-                            }
-                            _showTagDialog(context);
+                      if (lastChar == '#') {
+                        if (cursorPos > 1) {
+                          final prevChar = text.substring(
+                            cursorPos - 2,
+                            cursorPos - 1,
+                          );
+                          if (prevChar == '#') {
+                            return;
                           }
                         }
-                      },
-                    ),
-                  ),
-                  _buildImageList(images),
-                ],
+                        _showTagDialog(context);
+                      }
+                    }
+                  },
+                ),
               ),
             ),
-          ),
-          _buildBottomRow(context),
-        ],
+            _buildImageList(images),
+            _buildBottomRow(context),
+          ],
+        ),
       ),
     );
   }
@@ -317,6 +311,7 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
         children: [
           _buildMemoVisibilityButton(),
           IconButton(
+            key: _tagButtonKey,
             onPressed: () {
               _showTagDialog(context);
             },
@@ -346,9 +341,9 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
     final currentVisibility = context.watch(memoEditVMProvider).visibility;
     return PopupMenuButton<MemoVisibility>(
       requestFocus: false,
-      position: PopupMenuPosition.under,
+      position: PopupMenuPosition.over,
       initialValue: currentVisibility,
-      offset: Offset(0, -MediaQuery.of(context).viewInsets.bottom + 120),
+      offset: const Offset(0, -168),
       itemBuilder: (context) {
         return MemoVisibility.values.map((MemoVisibility visibility) {
           return PopupMenuItem<MemoVisibility>(
@@ -451,14 +446,14 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
     _isTagMenuOpen = true;
     final mediaQuery = MediaQuery.of(context);
     final screenSize = mediaQuery.size;
-    final visibleBottom = screenSize.height - mediaQuery.viewInsets.bottom;
+    final tagBtnBox =
+        _tagButtonKey.currentContext?.findRenderObject() as RenderBox?;
+    final anchorOffset = tagBtnBox?.localToGlobal(Offset.zero) ?? offset;
     const menuMaxHeight = 260.0;
-    final top = (offset.dy - menuMaxHeight).clamp(
+    final anchorBottom = anchorOffset.dy - 8;
+    final top = (anchorBottom - menuMaxHeight).clamp(
       mediaQuery.padding.top + 16,
-      (visibleBottom - menuMaxHeight - 16).clamp(
-        mediaQuery.padding.top + 16,
-        screenSize.height,
-      ),
+      (anchorBottom - 120).clamp(mediaQuery.padding.top + 16, screenSize.height),
     );
     final selectTag = await showMenu<String>(
       context: context,
@@ -479,10 +474,10 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
               )
               .toList(),
       position: RelativeRect.fromLTRB(
-        offset.dx + 12,
+        anchorOffset.dx.clamp(12.0, screenSize.width - 200),
         top,
-        screenSize.width - (offset.dx + boxSize.width * 0.65),
-        screenSize.height - (top + menuMaxHeight),
+        (screenSize.width - anchorOffset.dx - 220).clamp(12.0, screenSize.width),
+        (screenSize.height - anchorBottom).clamp(12.0, screenSize.height),
       ),
     );
     _isTagMenuOpen = false;
