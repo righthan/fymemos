@@ -59,7 +59,7 @@ dependencies:
   mime: ^2.0.0
   desktop_drop: ^0.7.1
   collection: ^1.19.1
-  intl_translation: ^0.21.0
+  intl_translation: ^0.22.1
   package_info_plus: ^10.2.1
 
 dev_dependencies:
