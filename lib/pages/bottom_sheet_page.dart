@@ -26,13 +26,17 @@ class BottomSheetPage<T> extends Page<T> {
     builder:
         (context) => LayoutBuilder(
           builder: (context, constraints) {
-            return SingleChildScrollView(
+            final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
+            final maxSheetHeight = (constraints.maxHeight - keyboardInset)
+                .clamp(220.0, constraints.maxHeight * 0.9);
+            return Padding(
+              padding: EdgeInsets.only(bottom: keyboardInset),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: 0,
-                  maxHeight: constraints.maxHeight * 0.8, // 最大高度不超过屏幕80%
+                  maxHeight: maxSheetHeight,
                 ),
-                child: Wrap(children: [child]),
+                child: child,
               ),
             );
           },

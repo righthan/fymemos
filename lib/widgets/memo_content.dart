@@ -9,7 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 class MemoContent extends StatelessWidget {
   final List<BaseNode> nodes;
-  final Function onCheckClicked;
+  final void Function(TaskListItem) onCheckClicked;
   const MemoContent({
     super.key,
     required this.nodes,
@@ -30,7 +30,7 @@ class MemoContent extends StatelessWidget {
 
 class _NodeRenderer extends StatelessWidget {
   final BaseNode node;
-  final Function? onCheckClicked;
+  final void Function(TaskListItem)? onCheckClicked;
 
   const _NodeRenderer({required this.node, this.onCheckClicked});
 
@@ -302,7 +302,17 @@ class _NodeRenderer extends StatelessWidget {
   Widget _renderImageNode(ImageNode node, BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(6),
-      child: CachedNetworkImage(imageUrl: node.url),
+      child: CachedNetworkImage(
+        imageUrl: node.url,
+        errorWidget: (context, url, error) => Container(
+          padding: const EdgeInsets.all(16),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: Icon(
+            Icons.broken_image_outlined,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
     );
   }
 
@@ -384,7 +394,7 @@ class _NodeRenderer extends StatelessWidget {
     return WidgetSpan(
       child: GestureDetector(
         onTap: () {
-          context.go("/tags/${node.tag}");
+          context.push("/tags/${Uri.encodeComponent(node.tag)}");
         },
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -495,7 +505,7 @@ class _NodeRenderer extends StatelessWidget {
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           onChanged: (bool? value) {
             node.complete = value ?? node.complete;
-            onCheckClicked?.call();
+            onCheckClicked?.call(node);
           },
         ),
         Expanded(

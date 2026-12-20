@@ -29,7 +29,7 @@ class TaskListItemParser implements BlockParser {
     }
     if (matchedTokens[indent + 2].type != leftSquareBracket ||
         (matchedTokens[indent + 3].type != space &&
-            matchedTokens[indent + 3].type != "x") ||
+            matchedTokens[indent + 3].value.toLowerCase() != "x") ||
         matchedTokens[indent + 4].type != rightSquareBracket) {
       return EmptyPaseResult;
     }
@@ -50,7 +50,7 @@ class TaskListItemParser implements BlockParser {
       TaskListItem(
         children,
         symbolToken.type,
-        matchedTokens[indent + 3].value == "x",
+        matchedTokens[indent + 3].value.toLowerCase() == "x",
         indent: indent,
       ),
     );

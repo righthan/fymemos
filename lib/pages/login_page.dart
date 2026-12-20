@@ -37,8 +37,8 @@ class _LoginPageState extends State<LoginPage> with Refena {
   }
 
   void _loginWithToken() async {
-    String baseUrl = _baseUrlController.text;
-    final accessToken = _accessTokenController.text;
+    String baseUrl = _baseUrlController.text.trim().replaceAll(RegExp(r'/+$'), '');
+    final accessToken = _accessTokenController.text.trim();
 
     if (baseUrl.isEmpty || accessToken.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -63,9 +63,19 @@ class _LoginPageState extends State<LoginPage> with Refena {
     final prefs = SharedPreferencesService.instance;
     await prefs.saveBaseUrl(baseUrl);
     await prefs.saveToken(accessToken);
+    await prefs.saveRefreshToken(null);
+    await prefs.saveAccessTokenExpireTime(null);
 
     final apiClient = ApiClient.instance;
-    apiClient.initDio(baseUrl: baseUrl, token: accessToken);
+    apiClient.initDio(
+      baseUrl: baseUrl,
+      token: accessToken,
+      refreshToken: null,
+      accessTokenExpireTime: null,
+      onAuthExpired: () {
+        loginNotifier.value = false;
+      },
+    );
     final userResult = await apiClient.getAuthStatus();
 
     switch (userResult) {
@@ -85,8 +95,8 @@ class _LoginPageState extends State<LoginPage> with Refena {
   }
 
   void _loginWithUserNameAndPassword() async {
-    String baseUrl = _baseUrlController.text;
-    final userName = _usernameController.text;
+    String baseUrl = _baseUrlController.text.trim().replaceAll(RegExp(r'/+$'), '');
+    final userName = _usernameController.text.trim();
     final password = _passwordController.text;
     if (baseUrl.isEmpty || userName.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -112,7 +122,7 @@ class _LoginPageState extends State<LoginPage> with Refena {
       userName,
       password,
     );
-    if (Result is Error) {
+    if (result is Error) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Login failed: ${(result as Error).error.toString()}'),
@@ -124,8 +134,18 @@ class _LoginPageState extends State<LoginPage> with Refena {
     final prefs = SharedPreferencesService.instance;
     await prefs.saveBaseUrl(baseUrl);
     await prefs.saveToken(user.token);
+    await prefs.saveRefreshToken(user.refreshToken);
+    await prefs.saveAccessTokenExpireTime(user.accessTokenExpireTime);
     await prefs.saveUser(user.username);
-    ApiClient.instance.initDio(baseUrl: baseUrl, token: user.token!);
+    ApiClient.instance.initDio(
+      baseUrl: baseUrl,
+      token: user.token ?? '',
+      refreshToken: user.refreshToken,
+      accessTokenExpireTime: user.accessTokenExpireTime,
+      onAuthExpired: () {
+        loginNotifier.value = false;
+      },
+    );
     loginNotifier.value = true;
     context.rebuild(authProvider);
     context.redux(userMemoProvider).dispatch(RefreshMemoAction());

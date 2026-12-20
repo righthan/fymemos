@@ -36,7 +36,7 @@ class _ArchivedMemoListPageState extends State<ArchivedMemoListPage> {
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () async {
-          context.notifier(archivedMemoProvider).init();
+          context.notifier(archivedMemoProvider).refresh();
         },
         child: buildAsyncDataPage(memo, (item) {
           return _buildList(item);

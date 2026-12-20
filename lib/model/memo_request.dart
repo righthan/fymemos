@@ -61,7 +61,6 @@ class UpdateMemoRequest {
 
   Map<String, dynamic> toJson() {
     return {
-      'name': name,
       if (content != null) 'content': content,
       if (state != null) 'state': state,
       if (visibility != null) 'visibility': visibility!.name,

@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class SharedPreferencesService {
   static const _tokenKey = 'accessToken';
+  static const _refreshTokenKey = 'refreshToken';
+  static const _accessTokenExpireTimeKey = 'accessTokenExpireTime';
   static const _baseUrlKey = 'baseUrl';
   static const _usernameKey = 'user';
 
@@ -99,6 +101,75 @@ class SharedPreferencesService {
       return const Result.ok(null);
     } on Exception catch (e) {
       _log.warning('Failed to set user', e);
+      return Result.error(e);
+    }
+  }
+
+  Future<Result<String?>> fetchRefreshToken() async {
+    try {
+      final sharedPreferences = await SharedPreferences.getInstance();
+      return Result.ok(sharedPreferences.getString(_refreshTokenKey));
+    } on Exception catch (e) {
+      _log.warning('Failed to get refresh token', e);
+      return Result.error(e);
+    }
+  }
+
+  Future<Result<void>> saveRefreshToken(String? refreshToken) async {
+    try {
+      final sharedPreferences = await SharedPreferences.getInstance();
+      if (refreshToken == null || refreshToken.isEmpty) {
+        await sharedPreferences.remove(_refreshTokenKey);
+      } else {
+        await sharedPreferences.setString(_refreshTokenKey, refreshToken);
+      }
+      return const Result.ok(null);
+    } on Exception catch (e) {
+      _log.warning('Failed to set refresh token', e);
+      return Result.error(e);
+    }
+  }
+
+  Future<Result<DateTime?>> fetchAccessTokenExpireTime() async {
+    try {
+      final sharedPreferences = await SharedPreferences.getInstance();
+      final raw = sharedPreferences.getString(_accessTokenExpireTimeKey);
+      return Result.ok(raw == null ? null : DateTime.tryParse(raw));
+    } on Exception catch (e) {
+      _log.warning('Failed to get access token expire time', e);
+      return Result.error(e);
+    }
+  }
+
+  Future<Result<void>> saveAccessTokenExpireTime(DateTime? expireTime) async {
+    try {
+      final sharedPreferences = await SharedPreferences.getInstance();
+      if (expireTime == null) {
+        await sharedPreferences.remove(_accessTokenExpireTimeKey);
+      } else {
+        await sharedPreferences.setString(
+          _accessTokenExpireTimeKey,
+          expireTime.toUtc().toIso8601String(),
+        );
+      }
+      return const Result.ok(null);
+    } on Exception catch (e) {
+      _log.warning('Failed to set access token expire time', e);
+      return Result.error(e);
+    }
+  }
+
+  Future<Result<void>> clearAuth() async {
+    try {
+      final sharedPreferences = await SharedPreferences.getInstance();
+      await sharedPreferences.remove(_tokenKey);
+      await sharedPreferences.remove(_refreshTokenKey);
+      await sharedPreferences.remove(_accessTokenExpireTimeKey);
+      await sharedPreferences.remove(_baseUrlKey);
+      await sharedPreferences.remove(_usernameKey);
+      return const Result.ok(null);
+    } on Exception catch (e) {
+      _log.warning('Failed to clear auth', e);
       return Result.error(e);
     }
   }

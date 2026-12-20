@@ -26,7 +26,7 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
   final FocusNode _contentFocusNode = FocusNode();
   final GlobalKey _textFieldKey = GlobalKey();
 
-  bool isShowDialog = false;
+  bool _isTagMenuOpen = false;
 
   @override
   void initState() {
@@ -142,72 +142,83 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
 
     return DropTarget(
       onDragDone: (data) async {
-        data.files.forEach((file) async {
+        for (final file in data.files) {
           ref.notifier(memoEditVMProvider).addImage(File(file.path));
-        });
+        }
       },
-      child: Container(
-        padding: MediaQuery.of(context).viewInsets,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.only(
-                top: 24,
-                left: 12,
-                right: 12,
-                bottom: 8,
-              ),
-              child: TextField(
-                key: _textFieldKey,
-                controller: _contentController,
-                focusNode: _contentFocusNode,
-                maxLines: 5,
-                minLines: 5,
-                keyboardType: TextInputType.multiline,
-                textAlign: TextAlign.start,
-                textAlignVertical: TextAlignVertical.top,
-                autofocus: true,
-                decoration: InputDecoration(
-                  border: OutlineInputBorder(),
-                  isCollapsed: false,
-                  labelText: context.intl.content_hint,
-                ),
-                onEditingComplete: () {
-                  context
-                      .notifier(memoEditVMProvider)
-                      .updateContent(_contentController.text);
-                },
-                onChanged: (text) {
-                  if (isShowDialog) {
-                    Navigator.of(context).pop();
-                    isShowDialog = false;
-                  }
-                  final cursorPos = _contentController.selection.baseOffset;
-                  if (cursorPos > 0) {
-                    final lastChar = text.substring(cursorPos - 1, cursorPos);
-
-                    if (lastChar == '#') {
-                      if (cursorPos > 1) {
-                        final prevChar = text.substring(
-                          cursorPos - 2,
-                          cursorPos - 1,
-                        );
-                        if (prevChar == '#') {
-                          return;
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.only(
+                      top: 24,
+                      left: 12,
+                      right: 12,
+                      bottom: 8,
+                    ),
+                    child: TextField(
+                      key: _textFieldKey,
+                      controller: _contentController,
+                      focusNode: _contentFocusNode,
+                      maxLines: 5,
+                      minLines: 3,
+                      keyboardType: TextInputType.multiline,
+                      textAlign: TextAlign.start,
+                      textAlignVertical: TextAlignVertical.top,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        border: OutlineInputBorder(),
+                        isCollapsed: false,
+                        labelText: context.intl.content_hint,
+                      ),
+                      onEditingComplete: () {
+                        context
+                            .notifier(memoEditVMProvider)
+                            .updateContent(_contentController.text);
+                      },
+                      onChanged: (text) {
+                        if (_isTagMenuOpen) {
+                          Navigator.of(context).pop();
+                          _isTagMenuOpen = false;
                         }
-                      }
-                      _showTagDialog(context);
-                    }
-                  }
-                },
+                        final cursorPos =
+                            _contentController.selection.baseOffset;
+                        if (cursorPos > 0) {
+                          final lastChar = text.substring(
+                            cursorPos - 1,
+                            cursorPos,
+                          );
+
+                          if (lastChar == '#') {
+                            if (cursorPos > 1) {
+                              final prevChar = text.substring(
+                                cursorPos - 2,
+                                cursorPos - 1,
+                              );
+                              if (prevChar == '#') {
+                                return;
+                              }
+                            }
+                            _showTagDialog(context);
+                          }
+                        }
+                      },
+                    ),
+                  ),
+                  _buildImageList(images),
+                ],
               ),
             ),
-            _buildImageList(images),
-            _buildBottomRow(context),
-          ],
-        ),
+          ),
+          _buildBottomRow(context),
+        ],
       ),
     );
   }
@@ -247,6 +258,23 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
                               width: 120,
                               height: 120,
                               headers: ApiClient.instance.requestHeaders,
+                              errorBuilder:
+                                  (context, error, stackTrace) => Container(
+                                    width: 120,
+                                    height: 120,
+                                    color:
+                                        Theme.of(
+                                          context,
+                                        ).colorScheme.surfaceContainerHighest,
+                                    alignment: Alignment.center,
+                                    child: Icon(
+                                      Icons.broken_image_outlined,
+                                      color:
+                                          Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
                             ),
                   ),
 
@@ -316,7 +344,7 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
 
   Widget _buildMemoVisibilityButton() {
     final currentVisibility = context.watch(memoEditVMProvider).visibility;
-    return PopupMenuButton(
+    return PopupMenuButton<MemoVisibility>(
       requestFocus: false,
       position: PopupMenuPosition.under,
       initialValue: currentVisibility,
@@ -324,10 +352,6 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
       itemBuilder: (context) {
         return MemoVisibility.values.map((MemoVisibility visibility) {
           return PopupMenuItem<MemoVisibility>(
-            onTap: () {
-              print("on tap visibility: $visibility");
-              context.notifier(memoEditVMProvider).updateVisibility(visibility);
-            },
             value: visibility,
             child: Row(
               children: [
@@ -343,17 +367,44 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
         currentVisibility.systemIcon,
         color: Theme.of(context).iconTheme.color,
       ),
-      onCanceled: () => isShowDialog = false,
       onSelected: (MemoVisibility value) {
-        print("on select visibility: $value");
         context.notifier(memoEditVMProvider).updateVisibility(value);
       },
-      onOpened: () => isShowDialog = true,
     );
   }
 
+  void _collectTagsFromNodes(List<BaseNode> nodes, Set<String> out) {
+    for (final node in nodes) {
+      if (node is Tag) {
+        if (node.tag.isNotEmpty) {
+          out.add(node.tag);
+        }
+      } else if (node is Paragraph) {
+        _collectTagsFromNodes(node.children, out);
+      } else if (node is Heading) {
+        _collectTagsFromNodes(node.children, out);
+      } else if (node is Blockquote) {
+        _collectTagsFromNodes(node.children, out);
+      } else if (node is ListBlock) {
+        _collectTagsFromNodes(node.children, out);
+      } else if (node is OrderedListItem) {
+        _collectTagsFromNodes(node.children, out);
+      } else if (node is UnorderedListItem) {
+        _collectTagsFromNodes(node.children, out);
+      } else if (node is TaskListItem) {
+        _collectTagsFromNodes(node.children, out);
+      } else if (node is BoldNode) {
+        _collectTagsFromNodes(node.children, out);
+      } else if (node is ItalicNode) {
+        _collectTagsFromNodes(node.children, out);
+      } else if (node is LinkNode) {
+        _collectTagsFromNodes(node.content, out);
+      }
+    }
+  }
+
   void _showTagDialog(BuildContext context) async {
-    if (isShowDialog) {
+    if (_isTagMenuOpen) {
       return;
     }
     final renderBox =
@@ -361,55 +412,80 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
     final offset = renderBox?.localToGlobal(Offset.zero) ?? Offset.zero;
     final boxSize = renderBox?.size ?? Size.zero;
 
-    // v0.29: tagCount in stats is empty, collect tags from existing memos
-    final memos = context.watch(userMemoProvider).memos;
-    Set<String> tags = {};
+    final Set<String> tags = {};
+    final tagRegex = RegExp(
+      r'(?:^|[\s\n])#([\w\u4e00-\u9fff\u3000-\u9fff/\-]+)',
+    );
+
+    // 1. All tags from server user stats (covers every memo, even unpaginated ones)
+    final authStats = context.read(authProvider).data?.stats;
+    if (authStats != null) {
+      tags.addAll(authStats.tagCount.keys.where((t) => t.isNotEmpty));
+    }
+
+    // 2. Recursively collect tags from all loaded memos (AST + raw content fallback)
+    final memos = context.read(userMemoProvider).memos;
     for (final memo in memos) {
-      for (final node in memo.nodes) {
-        if (node is Tag) {
-          tags.add(node.tag);
+      _collectTagsFromNodes(memo.nodes, tags);
+      for (final match in tagRegex.allMatches(memo.content)) {
+        final t = match.group(1);
+        if (t != null && t.isNotEmpty) {
+          tags.add(t);
         }
       }
     }
-    // Also collect from local content if editing existing memo
-    final localTags =
-        RegExp(r'#([\w\u4e00-\u9fff\u3000-\u9fff\-]+)').allMatches(context.read(memoEditVMProvider).content).map((m) => m.group(1)!).toSet();
-    tags.addAll(localTags);
+
+    // 3. Collect tags from current editor content
+    for (final match in tagRegex.allMatches(_contentController.text)) {
+      final t = match.group(1);
+      if (t != null && t.isNotEmpty) {
+        tags.add(t);
+      }
+    }
+
     final sortedTags = tags.toList()..sort();
     if (sortedTags.isEmpty) {
       return;
     }
 
-    isShowDialog = true;
-    final selectTag = await showMenu(
+    _isTagMenuOpen = true;
+    final mediaQuery = MediaQuery.of(context);
+    final screenSize = mediaQuery.size;
+    final visibleBottom = screenSize.height - mediaQuery.viewInsets.bottom;
+    const menuMaxHeight = 260.0;
+    final top = (offset.dy - menuMaxHeight).clamp(
+      mediaQuery.padding.top + 16,
+      (visibleBottom - menuMaxHeight - 16).clamp(
+        mediaQuery.padding.top + 16,
+        screenSize.height,
+      ),
+    );
+    final selectTag = await showMenu<String>(
       context: context,
       requestFocus: false,
+      constraints: const BoxConstraints(maxHeight: menuMaxHeight),
       items:
           sortedTags
               .map(
                 (tag) => PopupMenuItem<String>(
                   value: tag,
                   child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.tag_outlined),
                     title: Text(tag),
                   ),
                 ),
               )
               .toList(),
-      position: RelativeRect.fromRect(
-        Rect.fromLTWH(
-          offset.dx,
-          offset.dy +
-              boxSize.height -
-              MediaQuery.of(context).viewInsets.bottom +
-              -180,
-          100,
-          300,
-        ),
-        Offset.zero & MediaQuery.of(context).size,
+      position: RelativeRect.fromLTRB(
+        offset.dx + 12,
+        top,
+        screenSize.width - (offset.dx + boxSize.width * 0.65),
+        screenSize.height - (top + menuMaxHeight),
       ),
     );
-    isShowDialog = false;
+    _isTagMenuOpen = false;
     if (selectTag != null) {
       _insertTag(selectTag);
     }
@@ -418,7 +494,9 @@ class _CreateMemoPageState extends State<CreateMemoPage> with Refena {
   // 插入标签方法
   void _insertTag(String tag) {
     final text = _contentController.text;
-    final cursorPos = _contentController.selection.baseOffset;
+    final rawCursor = _contentController.selection.baseOffset;
+    final cursorPos =
+        (rawCursor < 0 || rawCursor > text.length) ? text.length : rawCursor;
     final addStr =
         (cursorPos == 0 || text.substring(cursorPos - 1, cursorPos) != '#')
             ? '#$tag '

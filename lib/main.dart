@@ -84,16 +84,19 @@ final _router = GoRouter(
         GoRoute(
           path: 'tags/:tagId',
           builder:
-              (context, state) =>
-                  TagMemoListPage(memoTag: state.pathParameters['tagId'] ?? ''),
+              (context, state) => TagMemoListPage(
+                memoTag: Uri.decodeComponent(
+                  state.pathParameters['tagId'] ?? '',
+                ),
+              ),
         ),
-        GoRoute(path: 'login', builder: (context, state) => const LoginPage()),
         GoRoute(
           path: 'settings',
           builder: (context, state) => const SettingsPage(),
         ),
       ],
     ),
+    GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
   ],
   initialLocation: '/',
 );

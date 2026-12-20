@@ -1,9 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:fymemos/data/services/api/api_client.dart';
+import 'package:fymemos/mark/ast/node.dart';
 import 'package:fymemos/model/resources.dart';
 import 'package:fymemos/pages/memoedit/memo_edit_vm.dart';
 import 'package:fymemos/pages/memolist/memo_list_vm.dart';
+import 'package:fymemos/provider.dart';
 import 'package:fymemos/utils/l10n.dart';
 import 'package:fymemos/widgets/memo_content.dart';
 import 'package:fymemos/widgets/related_memo.dart';
@@ -64,6 +66,42 @@ class MemoImageItem extends StatelessWidget {
             imageUrl: resource.thumbnailUrl,
             fit: fit,
             httpHeaders: ApiClient.instance.requestHeaders,
+            placeholder:
+                (context, url) => Container(
+                  height: 120,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  alignment: Alignment.center,
+                  child: const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+            errorWidget:
+                (context, url, error) => Container(
+                  height: 120,
+                  padding: const EdgeInsets.all(12),
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  alignment: Alignment.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.broken_image_outlined,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        resource.filename,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
           ),
         ),
       ),
@@ -83,21 +121,33 @@ class MemoItem extends StatelessWidget {
   final bool isExplore;
 
   Widget _buildExploreTitle(BuildContext context, Memo memo, bool isDetail) {
+    final avatarUrl = memo.creatorAvatar;
+    final resolvedAvatarUrl =
+        avatarUrl.isEmpty
+            ? ''
+            : (avatarUrl.startsWith('http://') ||
+                    avatarUrl.startsWith('https://'))
+                ? avatarUrl
+                : "${ApiClient.instance.baseUrl}$avatarUrl";
     return Padding(
       padding: const EdgeInsets.only(top: 12.0),
       child: Row(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
-            child: CachedNetworkImage(
-              imageUrl: "${ApiClient.instance.baseUrl}${memo.creatorAvatar}",
-              width: 24,
-              height: 24,
-              placeholder:
-                  (context, url) => Icon(Icons.account_circle_outlined),
-              errorWidget:
-                  (context, url, error) => Icon(Icons.account_circle_outlined),
-            ),
+            child:
+                resolvedAvatarUrl.isEmpty
+                    ? Icon(Icons.account_circle_outlined)
+                    : CachedNetworkImage(
+                      imageUrl: resolvedAvatarUrl,
+                      width: 24,
+                      height: 24,
+                      placeholder:
+                          (context, url) => Icon(Icons.account_circle_outlined),
+                      errorWidget:
+                          (context, url, error) =>
+                              Icon(Icons.account_circle_outlined),
+                    ),
           ),
           SizedBox(width: 10),
           Column(
@@ -169,8 +219,9 @@ class MemoItem extends StatelessWidget {
         onEditClick: () async {
           context.notifier(memoEditVMProvider).initMemo(memo);
           final r = await context.push<Memo>("/create_memo");
-          if (r != null) {
+          if (r != null && context.mounted) {
             context.redux(userMemoProvider).dispatch(UpdateLocalMemoAction(r));
+            context.rebuild(authProvider);
           }
         },
         onDeleteClick: () async {
@@ -200,6 +251,9 @@ class MemoItem extends StatelessWidget {
             await context
                 .redux(userMemoProvider)
                 .dispatchAsync(DeleteMemoAction(memo, context));
+            if (context.mounted) {
+              context.rebuild(authProvider);
+            }
           }
         },
       ),
@@ -219,7 +273,7 @@ class MemoItem extends StatelessWidget {
           SizedBox(height: 5),
           MemoContent(
             nodes: memo.nodes,
-            onCheckClicked: () => onCheckChecked(context, memo),
+            onCheckClicked: (taskItem) => onCheckChecked(context, memo, taskItem),
           ),
           SizedBox(height: 5),
           if (memo.resources.isNotEmpty)
@@ -282,8 +336,50 @@ class MemoItem extends StatelessWidget {
   }
 }
 
-void onCheckChecked(BuildContext context, Memo memo) async {
-  await context.redux(userMemoProvider).dispatchAsync(UpdateMemoAction(memo));
+void _collectTaskItems(List<BaseNode> nodes, List<TaskListItem> out) {
+  for (final node in nodes) {
+    if (node is TaskListItem) {
+      out.add(node);
+    } else if (node is ListBlock) {
+      _collectTaskItems(node.children, out);
+    } else if (node is Blockquote) {
+      _collectTaskItems(node.children, out);
+    }
+  }
+}
+
+String buildUpdatedTaskContent(Memo memo, TaskListItem toggledItem) {
+  final allTasks = <TaskListItem>[];
+  _collectTaskItems(memo.nodes, allTasks);
+  final targetIdx = allTasks.indexWhere((t) => identical(t, toggledItem));
+  if (targetIdx != -1) {
+    final regex = RegExp(r'^([ \t]*[-*+][ \t]+)\[([ xX])\]([ \t])', multiLine: true);
+    int currentIdx = 0;
+    bool replaced = false;
+    final updated = memo.content.replaceAllMapped(regex, (m) {
+      if (currentIdx++ == targetIdx) {
+        replaced = true;
+        final mark = toggledItem.complete ? 'x' : ' ';
+        return '${m.group(1)}[$mark]${m.group(3)}';
+      }
+      return m.group(0)!;
+    });
+    if (replaced) {
+      return updated;
+    }
+  }
+  return memo.nodes.join('');
+}
+
+void onCheckChecked(
+  BuildContext context,
+  Memo memo,
+  TaskListItem toggledItem,
+) async {
+  final updatedContent = buildUpdatedTaskContent(memo, toggledItem);
+  await context
+      .redux(userMemoProvider)
+      .dispatchAsync(UpdateMemoAction(memo, content: updatedContent));
 }
 
 void showImageDialog(BuildContext context, MemoResource resource) {
@@ -308,6 +404,18 @@ void showImageDialog(BuildContext context, MemoResource resource) {
                         imageUrl: resource.thumbnailUrl,
                         fit: BoxFit.fitHeight,
                         httpHeaders: ApiClient.instance.requestHeaders,
+                        errorWidget:
+                            (context, url, error) => const Icon(
+                              Icons.broken_image_outlined,
+                              color: Colors.white70,
+                              size: 48,
+                            ),
+                      ),
+                  errorWidget:
+                      (context, url, error) => const Icon(
+                        Icons.broken_image_outlined,
+                        color: Colors.white70,
+                        size: 48,
                       ),
                 ),
               ),

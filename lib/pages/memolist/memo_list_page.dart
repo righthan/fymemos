@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fymemos/model/memos.dart';
 import 'package:fymemos/pages/common_page.dart';
 import 'package:fymemos/pages/memolist/memo_list_vm.dart';
+import 'package:fymemos/provider.dart';
 import 'package:fymemos/widgets/memo.dart';
 import 'package:go_router/go_router.dart';
 import 'package:refena_flutter/refena_flutter.dart';
@@ -36,8 +37,9 @@ class _MemoListPageState extends State<MemoListPage> with Refena {
 
   void _createMemo() async {
     final newMemo = await context.push<Memo>("/create_memo");
-    if (newMemo != null) {
+    if (newMemo != null && mounted) {
       context.redux(userMemoProvider).dispatchAsync(AddMemoAction(newMemo));
+      context.rebuild(authProvider);
     }
   }
 

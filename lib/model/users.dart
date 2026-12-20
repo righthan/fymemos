@@ -26,9 +26,10 @@ class UserStats {
         (json['memoCreatedTimestamps'] as List? ?? json['memoDisplayTimestamps'] as List)
             .map((e) => DateTime.parse(e as String))
             .toList();
+    final rawTagCounts = json['tagCounts'] ?? json['tagCount'];
     return UserStats(
       name: json['name'] as String,
-      tagCount: json['tagCount'] != null ? (json['tagCount'] as Map).cast<String, int>() : <String, int>{},
+      tagCount: rawTagCounts != null ? (rawTagCounts as Map).cast<String, int>() : <String, int>{},
       memoTimes: memoTimes,
     );
   }
@@ -46,6 +47,8 @@ class UserProfile {
   final DateTime? createTime;
   final DateTime? updateTime;
   final String? token;
+  final String? refreshToken;
+  final DateTime? accessTokenExpireTime;
 
   const UserProfile({
     required this.name,
@@ -59,6 +62,8 @@ class UserProfile {
     this.createTime,
     this.updateTime,
     this.token,
+    this.refreshToken,
+    this.accessTokenExpireTime,
   });
 
   UserProfile copyWith({
@@ -73,6 +78,8 @@ class UserProfile {
     DateTime? createTime,
     DateTime? updateTime,
     String? token,
+    String? refreshToken,
+    DateTime? accessTokenExpireTime,
   }) {
     return UserProfile(
       name: name ?? this.name,
@@ -86,6 +93,9 @@ class UserProfile {
       createTime: createTime ?? this.createTime,
       updateTime: updateTime ?? this.updateTime,
       token: token ?? this.token,
+      refreshToken: refreshToken ?? this.refreshToken,
+      accessTokenExpireTime:
+          accessTokenExpireTime ?? this.accessTokenExpireTime,
     );
   }
 
@@ -117,8 +127,11 @@ class UserSttings {
   UserSttings({required this.memoVisibility});
 
   factory UserSttings.fromJson(Map<String, dynamic> json) {
+    final generalSetting = json['generalSetting'] as Map<String, dynamic>?;
+    final visibility =
+        (generalSetting?['memoVisibility'] ?? json['memoVisibility']) as String?;
     return UserSttings(
-      memoVisibility: MemoVisibility.fromString(json['memoVisibility']),
+      memoVisibility: MemoVisibility.fromString(visibility ?? 'PRIVATE'),
     );
   }
 }

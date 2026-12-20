@@ -188,7 +188,7 @@ class _NavigationDrawerHomePageState extends State<NavigationDrawerHomePage>
               .map(
                 (entity) => ListTile(
                   onTap: () {
-                    context.push("/tags/${entity.key}");
+                    context.push("/tags/${Uri.encodeComponent(entity.key)}");
                   },
                   leading: Icon(Icons.tag),
                   title: Row(

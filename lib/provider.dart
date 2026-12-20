@@ -1,3 +1,4 @@
+import 'package:fymemos/config/init.dart';
 import 'package:fymemos/data/services/api/api_client.dart';
 import 'package:fymemos/data/services/shared_preference_service.dart';
 import 'package:fymemos/model/memos.dart';
@@ -21,18 +22,36 @@ class AuthInfo {
 
 final authProvider = FutureProvider((ref) async {
   final sp = SharedPreferencesService.instance;
-  final (baseUrl, accessToken) =
-      await (sp.fetchBaseUrl(), sp.fetchToken()).wait;
+  final (baseUrl, accessToken, refreshToken, expireTime) =
+      await (
+        sp.fetchBaseUrl(),
+        sp.fetchToken(),
+        sp.fetchRefreshToken(),
+        sp.fetchAccessTokenExpireTime(),
+      ).wait;
   if (baseUrl is Error || accessToken is Error) {
     throw Exception('user not login');
   }
-  if ((baseUrl as Ok<String?>).value == null ||
-      (accessToken as Ok<String?>).value == null) {
+  final baseUrlVal = (baseUrl as Ok<String?>).value;
+  final tokenVal = (accessToken as Ok<String?>).value;
+  final refreshTokenVal =
+      refreshToken is Ok<String?> ? refreshToken.value : null;
+  final expireTimeVal = expireTime is Ok<DateTime?> ? expireTime.value : null;
+
+  if (baseUrlVal == null ||
+      baseUrlVal.isEmpty ||
+      ((tokenVal == null || tokenVal.isEmpty) &&
+          (refreshTokenVal == null || refreshTokenVal.isEmpty))) {
     throw Exception('user not login');
   }
   ApiClient.instance.initDio(
-    baseUrl: baseUrl.value!,
-    token: accessToken.value!,
+    baseUrl: baseUrlVal,
+    token: tokenVal ?? '',
+    refreshToken: refreshTokenVal,
+    accessTokenExpireTime: expireTimeVal,
+    onAuthExpired: () {
+      loginNotifier.value = false;
+    },
   );
   final profile = await ApiClient.instance.getAuthStatusDirect();
   final userId = await SharedPreferencesService.instance.fetchUserDirect();

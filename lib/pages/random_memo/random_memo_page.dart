@@ -81,7 +81,7 @@ class _RandomMemoPageState extends State<RandomMemoPage> {
         final lastYear = DateTime(now.year - 1, now.month, now.day);
         final startTime = lastYear.toUtc().toIso8601String();
         final endTime = DateTime(lastYear.year, lastYear.month, lastYear.day + 1).toUtc().toIso8601String();
-        return 'create_time >= "$startTime" && create_time < "$endTime"';
+        return 'created_ts >= timestamp("$startTime") && created_ts < timestamp("$endTime")';
       case BrowseMode.tag:
         return _selectedTag != null ? 'content.contains("#$_selectedTag")' : null;
       case BrowseMode.random:
@@ -124,6 +124,20 @@ class _RandomMemoPageState extends State<RandomMemoPage> {
           }
         } else {
           _hasMore = false;
+          if (!_initialLoaded) {
+            setState(() {
+              _loading = false;
+              _initialLoaded = true;
+            });
+          }
+        }
+      } else {
+        _hasMore = false;
+        if (!_initialLoaded) {
+          setState(() {
+            _loading = false;
+            _initialLoaded = true;
+          });
         }
       }
     } else {

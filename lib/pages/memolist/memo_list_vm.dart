@@ -52,9 +52,16 @@ class _MemoListInitAction
     extends AsyncReduxAction<MemoListController, MemoListVm> {
   @override
   Future<MemoListVm> reduce() async {
-    final userResult =
-        await SharedPreferencesService.instance.fetchUserDirect();
-    final user = userResult;
+    final user = await SharedPreferencesService.instance.fetchUserDirect();
+    if (user == null || user.isEmpty || ApiClient.instance.baseUrl.isEmpty) {
+      return MemoListVm(
+        isSearchMode: false,
+        memos: [],
+        lastPageToken: '',
+        isLoading: false,
+        searchKey: null,
+      );
+    }
     final result = await ApiClient.instance.fetchUserMemosDirect(user: user);
     String? nextToken = null;
     if (result.memos == null || result.memos!.isEmpty) {
@@ -223,6 +230,17 @@ class ArchiveMemoAction
   }
 }
 
+List<Memo> _sortMemosPinnedFirst(List<Memo> memos) {
+  final sorted = List<Memo>.from(memos);
+  sorted.sort((a, b) {
+    if (a.pinned != b.pinned) {
+      return a.pinned ? -1 : 1;
+    }
+    return b.displayTime.compareTo(a.displayTime);
+  });
+  return sorted;
+}
+
 class RestoreMemoAction
     extends AsyncReduxAction<MemoListController, MemoListVm> {
   final Memo memo;
@@ -234,9 +252,8 @@ class RestoreMemoAction
     final res = await ApiClient.instance.updateMemo(memo.name, request);
     if (res is Ok<Memo>) {
       context.ref.notifier(archivedMemoProvider).refresh();
-      final list = state.memos;
-      list.insert(0, res.value);
-      return state.copyWith(memos: list);
+      final list = List<Memo>.from(state.memos)..insert(0, res.value);
+      return state.copyWith(memos: _sortMemosPinnedFirst(list));
     }
     return state;
   }
@@ -250,10 +267,12 @@ class PinMemoAction extends AsyncReduxAction<MemoListController, MemoListVm> {
     final request = UpdateMemoRequest.copyFromMemo(memo, pinned: true);
     final res = await ApiClient.instance.updateMemo(memo.name, request);
     if (res is Ok<Memo>) {
-      final list = state.memos;
+      final list = List<Memo>.from(state.memos);
       final index = list.indexWhere((element) => element.name == request.name);
-      list[index] = res.value;
-      return state.copyWith(memos: list);
+      if (index != -1) {
+        list[index] = res.value;
+      }
+      return state.copyWith(memos: _sortMemosPinnedFirst(list));
     }
     return state;
   }
@@ -264,9 +283,8 @@ class AddMemoAction extends AsyncReduxAction<MemoListController, MemoListVm> {
   AddMemoAction(this.memo);
   @override
   Future<MemoListVm> reduce() async {
-    final list = state.memos;
-    list.insert(0, memo);
-    return state.copyWith(memos: list);
+    final list = List<Memo>.from(state.memos)..insert(0, memo);
+    return state.copyWith(memos: _sortMemosPinnedFirst(list));
   }
 }
 
@@ -278,10 +296,12 @@ class UnpinMemoAction extends AsyncReduxAction<MemoListController, MemoListVm> {
     final request = UpdateMemoRequest.copyFromMemo(memo, pinned: false);
     final res = await ApiClient.instance.updateMemo(memo.name, request);
     if (res is Ok<Memo>) {
-      final list = state.memos;
+      final list = List<Memo>.from(state.memos);
       final index = list.indexWhere((element) => element.name == request.name);
-      list[index] = res.value;
-      return state.copyWith(memos: list);
+      if (index != -1) {
+        list[index] = res.value;
+      }
+      return state.copyWith(memos: _sortMemosPinnedFirst(list));
     }
     return state;
   }
@@ -293,7 +313,7 @@ class UpdateLocalMemoAction
   UpdateLocalMemoAction(this.memo);
   @override
   MemoListVm reduce() {
-    final list = state.memos;
+    final list = List<Memo>.from(state.memos);
     final index = list.indexWhere((element) => element.name == memo.name);
     if (index != -1) {
       list[index] = memo;
@@ -305,15 +325,18 @@ class UpdateLocalMemoAction
 class UpdateMemoAction
     extends AsyncReduxAction<MemoListController, MemoListVm> {
   final Memo memo;
-  UpdateMemoAction(this.memo);
+  final String? content;
+  UpdateMemoAction(this.memo, {this.content});
   @override
   Future<MemoListVm> reduce() async {
-    final request = UpdateMemoRequest.copyFromMemo(memo);
+    final request = UpdateMemoRequest.copyFromMemo(memo, content: content);
     final res = await ApiClient.instance.updateMemo(memo.name, request);
     if (res is Ok<Memo>) {
-      final list = state.memos;
+      final list = List<Memo>.from(state.memos);
       final index = list.indexWhere((element) => element.name == request.name);
-      list[index] = res.value;
+      if (index != -1) {
+        list[index] = res.value;
+      }
       return state.copyWith(memos: list);
     }
     return state;

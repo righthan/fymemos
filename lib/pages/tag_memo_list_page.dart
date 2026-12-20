@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fymemos/data/services/api/api_client.dart';
 import 'package:fymemos/data/services/shared_preference_service.dart';
 import 'package:fymemos/model/memos.dart';
+import 'package:fymemos/pages/memolist/memo_list_vm.dart';
 import 'package:fymemos/provider.dart';
 import 'package:fymemos/utils/l10n.dart';
 import 'package:fymemos/utils/load_state.dart';
@@ -64,6 +65,7 @@ class _TagMemoListPageState extends State<TagMemoListPage> with Refena {
         setState(() {
           if (r.value.memos == null || r.value.memos!.isEmpty) {
             _nextPageToken = null;
+            memo = LoadState.success(_memoData);
           } else {
             _memoData.addAll(r.value.memos!);
             memo = LoadState.success(_memoData);
@@ -109,6 +111,7 @@ class _TagMemoListPageState extends State<TagMemoListPage> with Refena {
         setState(() {
           if (r.value.memos == null || r.value.memos!.isEmpty) {
             _nextPageToken = null;
+            memo = LoadState.success(_memoData);
           } else {
             _memoData.addAll(r.value.memos!);
             memo = LoadState.success(_memoData);
@@ -119,6 +122,8 @@ class _TagMemoListPageState extends State<TagMemoListPage> with Refena {
   }
 
   Future<void> _refreshData() async {
+    _memoData.clear();
+    _nextPageToken = null;
     await loadData();
   }
 
@@ -209,13 +214,15 @@ void renameTag(BuildContext context, String tag) async {
       );
     },
   );
-  if (newTag != null) {
+  if (newTag != null && newTag.isNotEmpty) {
     final renameResult = await ApiClient.instance.renameTag(tag, newTag);
+    if (!context.mounted) return;
     if (renameResult is Ok) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(context.intl.msg_tag_rename)));
       context.rebuild(authProvider);
+      context.redux(userMemoProvider).dispatch(RefreshMemoAction());
     } else if (renameResult is Error) {
       ScaffoldMessenger.of(
         context,
@@ -256,11 +263,13 @@ void deleteTag(BuildContext context, String tag) async {
 
   if (r == true) {
     final deleteResult = await ApiClient.instance.deleteTag(tag);
+    if (!context.mounted) return;
     if (deleteResult is Ok) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(context.intl.msg_tag_delete)));
       context.ref.rebuild(authProvider);
+      context.redux(userMemoProvider).dispatch(RefreshMemoAction());
     } else if (deleteResult is Error) {
       ScaffoldMessenger.of(
         context,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fymemos/config/init.dart';
+import 'package:fymemos/data/services/api/api_client.dart';
+import 'package:fymemos/data/services/shared_preference_service.dart';
 import 'package:fymemos/generated/l10n.dart';
 import 'package:fymemos/pages/settings/settings_controller.dart';
 import 'package:fymemos/ui/core/theme/color_mode.dart';
@@ -7,7 +9,6 @@ import 'package:fymemos/utils/l10n.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:refena_flutter/refena_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -140,10 +141,12 @@ class SettingsPage extends StatelessWidget {
             leading: Icon(Icons.logout_rounded),
             title: Text(S.of(context).button_logout),
             onTap: () async {
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.clear();
+              await ApiClient.instance.signOut();
+              await SharedPreferencesService.instance.clearAuth();
               loginNotifier.value = false;
-              context.pushReplacement('/login');
+              if (context.mounted) {
+                context.go('/login');
+              }
             },
           ),
         ],

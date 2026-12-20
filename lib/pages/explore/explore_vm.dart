@@ -53,19 +53,14 @@ class _MemoListInitAction
     } else {
       nextToken = result.nextPageToken;
     }
-    result.memos?.forEach((element) async {
-      String uid = element.creator.id;
-      if (userCaches.containsKey(uid)) {
-        final user = userCaches[uid];
-        element.creatorName = user?.name ?? '';
-        element.creatorAvatar = user?.avatarUrl ?? '';
-      } else {
-        final user = await ApiClient.instance.getUser(uid);
-        element.creatorName = user.nickname;
-        element.creatorAvatar = user.avatarUrl ?? "";
-        userCaches[uid] = user;
-      }
-    });
+    for (final element in result.memos ?? <Memo>[]) {
+      final uid = element.creator.id;
+      final user = userCaches[uid] ?? await ApiClient.instance.getUser(uid);
+      userCaches[uid] = user;
+      element.creatorName =
+          user.nickname.isEmpty ? user.username : user.nickname;
+      element.creatorAvatar = user.avatarUrl ?? "";
+    }
     return ExploreMemoVm(
       memos: result.memos ?? [],
       lastPageToken: nextToken,
@@ -129,24 +124,14 @@ class _LoadMoreMemoAction
       pageToken: state.lastPageToken,
     );
     Map<String, UserProfile> userCaches = state.userCaches;
-    result.memos?.forEach((element) async {
-      String uid = element.creator.id;
-      if (userCaches.containsKey(uid)) {
-        final user = userCaches[uid];
-        if (user?.nickname.isEmpty ?? true) {
-          element.creatorName = user?.username ?? '';
-        } else {
-          element.creatorName = user?.nickname ?? user?.username ?? '';
-        }
-        element.creatorAvatar = user?.avatarUrl ?? '';
-      } else {
-        final user = await ApiClient.instance.getUser(uid);
-        element.creatorName =
-            user.nickname.isEmpty ? user.username : user.nickname;
-        element.creatorAvatar = user.avatarUrl ?? "";
-        userCaches[uid] = user;
-      }
-    });
+    for (final element in result.memos ?? <Memo>[]) {
+      final uid = element.creator.id;
+      final user = userCaches[uid] ?? await ApiClient.instance.getUser(uid);
+      userCaches[uid] = user;
+      element.creatorName =
+          user.nickname.isEmpty ? user.username : user.nickname;
+      element.creatorAvatar = user.avatarUrl ?? "";
+    }
     String? nextToken;
     if (result.memos == null || result.memos!.isEmpty) {
       nextToken = '';
